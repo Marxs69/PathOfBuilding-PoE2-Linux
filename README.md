@@ -40,7 +40,7 @@ Once a day GitHub Actions looks for an upstream release not yet published here. 
 
 ## Building locally
 
-Needs `cmake`, `ninja`, `gcc`/`g++` 14+, `patchelf`, `python3`, `zip`, `unzip` and the X11/Wayland development headers.
+Needs `cmake`, `ninja`, `gcc`/`g++` 14+, `patchelf`, `python3`, `zip`, `unzip` and the X11/Wayland and libuuid development headers.
 
 ```sh
 git clone https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2 upstream

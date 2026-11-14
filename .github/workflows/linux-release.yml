@@ -136,7 +136,7 @@ jobs:
             autoconf autoconf-archive automake libtool nasm ninja-build patchelf pkg-config zip unzip \
             libegl-dev libgles-dev libgl-dev libglu1-mesa-dev \
             libx11-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev \
-            libwayland-dev libxkbcommon-dev wayland-protocols
+            libwayland-dev libxkbcommon-dev wayland-protocols uuid-dev
 
       - name: Build runtime from SimpleGraphic sources
         if: steps.runtime-cache.outputs.cache-hit != 'true'
