@@ -52,4 +52,4 @@ build/app/pob2
 
 ## Licence
 
-The tooling in this branch is [MIT](LICENSE). Path of Building and its bundled components keep their own licences; see `LICENSE.md` inside each release.
+[MIT](LICENSE.md), the same licence as upstream. `LICENSE.md` is upstream's file, unchanged, and also covers the third-party components bundled in each release.
