@@ -1,0 +1,225 @@
+name: Publish Linux release
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Upstream release tag; leave empty for the next unpublished one"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: linux-release
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: PathOfBuildingCommunity/PathOfBuilding-PoE2
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.release.outputs.should_build }}
+      upstream_tag: ${{ steps.release.outputs.upstream_tag }}
+      upstream_url: ${{ steps.release.outputs.upstream_url }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Keep the schedule alive
+        # GitHub disables scheduled workflows after 60 days without repository
+        # activity; re-enabling the workflow resets that timer.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method PUT \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/linux-release.yml/enable" || true
+
+      - name: Resolve upstream release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            if [[ ! "$REQUESTED_TAG" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+              echo "Invalid upstream tag: $REQUESTED_TAG" >&2
+              exit 1
+            fi
+            RELEASE=$(gh api "repos/$UPSTREAM_REPO/releases/tags/$REQUESTED_TAG")
+          else
+            UPSTREAM_RELEASES=$(gh api "repos/$UPSTREAM_REPO/releases?per_page=100")
+            OWN_RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+            # Pick the release right after the newest one already published
+            # here, so a burst of upstream releases is caught up in order.
+            # With nothing published yet, start from the latest.
+            RELEASE=$(jq -c --argjson own "$OWN_RELEASES" '
+              [.[] | select(.draft == false and .prerelease == false)] as $upstream
+              | ($own | map(.tag_name)) as $known
+              | ([range(0; $upstream | length) as $i
+                  | select($known | index($upstream[$i].tag_name))
+                  | $i] | min // 0) as $boundary
+              | if ($upstream | length) == 0 then error("no published upstream releases")
+                elif $boundary > 0 then $upstream[$boundary - 1]
+                else $upstream[0]
+                end
+            ' <<<"$UPSTREAM_RELEASES")
+          fi
+          UPSTREAM_TAG=$(jq -r .tag_name <<<"$RELEASE")
+          UPSTREAM_URL=$(jq -r .html_url <<<"$RELEASE")
+
+          # Existing releases are never overwritten.
+          if gh release view "$UPSTREAM_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            SHOULD_BUILD=false
+            echo "Release already exists: $UPSTREAM_TAG"
+          else
+            SHOULD_BUILD=true
+          fi
+
+          echo "should_build=$SHOULD_BUILD" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=$UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
+          echo "upstream_url=$UPSTREAM_URL" >> "$GITHUB_OUTPUT"
+          echo "version=${UPSTREAM_TAG#v}" >> "$GITHUB_OUTPUT"
+
+  build-and-publish:
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      NAME: PathOfBuilding-PoE2-${{ needs.resolve.outputs.version }}-linux-x86_64
+      UPSTREAM_TAG: ${{ needs.resolve.outputs.upstream_tag }}
+      UPSTREAM_URL: ${{ needs.resolve.outputs.upstream_url }}
+      GH_TOKEN: ${{ github.token }}
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - name: Checkout Linux tooling
+        uses: actions/checkout@v4
+        with:
+          path: port
+
+      - name: Checkout exact upstream release
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: ${{ needs.resolve.outputs.upstream_tag }}
+          path: upstream-source
+
+      - name: Resolve SimpleGraphic runtime
+        id: runtime
+        run: |
+          set -euo pipefail
+          COMMIT=$(port/linux/resolve-runtime.sh upstream-source)
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
+      - name: Restore built runtime
+        id: runtime-cache
+        uses: actions/cache@v4
+        with:
+          path: runtime
+          key: runtime-${{ runner.os }}-${{ steps.runtime.outputs.commit }}-${{ hashFiles('port/linux/build-runtime.sh', 'port/linux/patch-simplegraphic.py', 'port/linux/sg-compat.h') }}
+
+      - name: Install runtime build dependencies
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf autoconf-archive automake libtool nasm ninja-build patchelf pkg-config zip unzip \
+            libegl-dev libgles-dev libgl-dev libglu1-mesa-dev \
+            libx11-dev libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols
+
+      - name: Build runtime from SimpleGraphic sources
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        env:
+          POB_RUNTIME_WORK_DIR: ${{ runner.temp }}/runtime-work
+          RUNTIME_COMMIT: ${{ steps.runtime.outputs.commit }}
+        run: |
+          set -euo pipefail
+          port/linux/build-runtime.sh "$RUNTIME_COMMIT" "$GITHUB_WORKSPACE/runtime"
+
+      - name: Assemble application
+        env:
+          POB_SOURCE_DIR: ${{ github.workspace }}/upstream-source
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends icoutils xvfb libegl1 libgles2 libgl1-mesa-dri
+          port/linux/build-app.sh runtime "dist/$NAME"
+          port/linux/verify-app.sh "dist/$NAME"
+          test -f "dist/$NAME/pob2.png"
+
+      - name: Smoke-test startup
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/pob2-startup.log"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p "$XDG_DATA_HOME"
+          # A scratch copy: the app writes logs and settings next to itself.
+          cp -a "dist/$NAME" "$RUNNER_TEMP/smoke"
+          xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/smoke/pob2" >"$LOG" 2>&1 &
+          PID=$!
+          sleep 45
+          if ! kill -0 "$PID" >/dev/null 2>&1; then
+            cat "$LOG"
+            echo "Path of Building exited during startup" >&2
+            exit 1
+          fi
+          pkill -TERM -P "$PID" || true
+          kill -TERM "$PID" >/dev/null 2>&1 || true
+          wait "$PID" >/dev/null 2>&1 || true
+          cat "$LOG"
+          if grep -q -e 'SCRIPT ERROR' -e 'Could not create window' "$LOG"; then
+            echo "Path of Building reported an error during startup" >&2
+            exit 1
+          fi
+          grep -q 'Startup time' "$LOG"
+
+      - name: Archive application
+        id: archive
+        run: |
+          set -euo pipefail
+          cd dist
+          tar -czf "$NAME.tar.gz" --owner=0 --group=0 "$NAME"
+          sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+          cat "$NAME.tar.gz.sha256"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            dist/${{ env.NAME }}.tar.gz
+            dist/${{ env.NAME }}.tar.gz.sha256
+          if-no-files-found: error
+
+      - name: Publish Linux release
+        env:
+          RUNTIME_COMMIT: ${{ steps.runtime.outputs.commit }}
+        run: |
+          set -euo pipefail
+          UPSTREAM_RELEASE=$(gh api "repos/$UPSTREAM_REPO/releases/tags/$UPSTREAM_TAG")
+          TITLE=$(jq -r '.name // .tag_name' <<<"$UPSTREAM_RELEASE")
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            jq -r '.body // ""' <<<"$UPSTREAM_RELEASE"
+            printf '\n---\n'
+            printf 'Native Linux x86_64 build of [upstream %s](%s), runtime built from SimpleGraphic `%s`.\n\n' \
+              "$UPSTREAM_TAG" "$UPSTREAM_URL" "${RUNTIME_COMMIT:0:7}"
+            printf 'Install or update: `curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | sh`\n' \
+              "$GITHUB_REPOSITORY"
+          } > "$NOTES"
+          gh release create "$UPSTREAM_TAG" \
+            "dist/$NAME.tar.gz" "dist/$NAME.tar.gz.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes-file "$NOTES"
