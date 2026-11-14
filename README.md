@@ -49,8 +49,6 @@ This port came out of a single working session whose goal was to get Path of Bui
 
 **What was actually tested.** One machine: an Arch-based distribution (CachyOS) under Hyprland, running through XWayland, with upstream v0.23.1. The application starts, renders the passive tree, loads its Lua C modules and can make HTTPS requests. Installing, updating and rejecting a corrupted download were exercised with a locally built archive. Other distributions, GPUs and drivers, native Wayland, HiDPI scaling, and features such as character import and trade search were not tested individually.
 
-**The release workflow was written before it could be run.** When this README was written the repository had not been published, so the CI build on Ubuntu, its package list and its startup test had never executed. The first runs may fail and need fixes; check the Actions tab if a release you expect is missing.
-
 **Why the port needed more than a recompile.** SimpleGraphic contains Linux code paths, but upstream only ever builds it with MSVC on Windows, so they had drifted:
 
 - Upstream's pinned LuaJIT port did not install on Linux and crashed at startup when `LUA_PATH` was unset. It is repaired rather than replaced, because the application depends on that exact LuaJIT version: newer ones reject the first line of `Launch.lua`.
