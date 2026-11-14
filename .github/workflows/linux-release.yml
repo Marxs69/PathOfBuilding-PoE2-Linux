@@ -204,6 +204,7 @@ jobs:
       - name: Publish Linux release
         env:
           RUNTIME_COMMIT: ${{ steps.runtime.outputs.commit }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           UPSTREAM_RELEASE=$(gh api "repos/$UPSTREAM_REPO/releases/tags/$UPSTREAM_TAG")
@@ -214,9 +215,18 @@ jobs:
             printf '\n---\n'
             printf 'Native Linux x86_64 build of [upstream %s](%s), runtime built from SimpleGraphic `%s`.\n\n' \
               "$UPSTREAM_TAG" "$UPSTREAM_URL" "${RUNTIME_COMMIT:0:7}"
-            printf 'Install or update: `curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | sh`\n' \
-              "$GITHUB_REPOSITORY"
+            printf 'Install or update: `curl -fsSL https://raw.githubusercontent.com/%s/%s/install.sh | sh`\n' \
+              "$GITHUB_REPOSITORY" "$DEFAULT_BRANCH"
           } > "$NOTES"
+          # In a fork the release tag should point at upstream's own commit,
+          # which the fork network already holds. If the tag is missing and
+          # cannot be created there, fall back to tagging this branch.
+          UPSTREAM_SHA=$(git -C upstream-source rev-parse HEAD)
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$UPSTREAM_TAG" >/dev/null 2>&1; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$UPSTREAM_TAG" -f "sha=$UPSTREAM_SHA" >/dev/null 2>&1 ||
+              echo "Could not tag upstream commit $UPSTREAM_SHA; tagging $GITHUB_SHA instead"
+          fi
           gh release create "$UPSTREAM_TAG" \
             "dist/$NAME.tar.gz" "dist/$NAME.tar.gz.sha256" \
             --repo "$GITHUB_REPOSITORY" \

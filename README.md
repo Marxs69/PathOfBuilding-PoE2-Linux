@@ -2,12 +2,12 @@
 
 Native Linux (x86_64) builds of [Path of Building Community for Path of Exile 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), with automatic releases matching upstream. No Wine.
 
-The application logic stays upstream and is shipped unmodified. This repository only owns the Linux launcher, the build of the native runtime, packaging, and the releases.
+This is a fork of the upstream repository. The application logic stays upstream and is shipped unmodified; the `linux` branch holds only what the fork owns: the Linux launcher, the build of the native runtime, packaging, and the releases. The upstream branches are left as they were forked.
 
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Marxs69/PathOfBuilding-PoE2-Linux/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Marxs69/PathOfBuilding-PoE2-Linux/linux/install.sh | sh
 ```
 
 This installs the latest release into `~/.local/share/pob2`, adds a `pob2` command to `~/.local/bin` and a "Path of Building 2" entry to your application menu.
@@ -31,7 +31,7 @@ Every 15 minutes GitHub Actions looks for an upstream release that has not been 
 3. assembles the application, verifies it is self-contained and starts it under a virtual display;
 4. publishes a release with the same tag, title and patch notes, plus a `.tar.gz` and its SHA-256 file.
 
-Existing releases are never overwritten. A specific tag can be built from **Actions → Publish Linux release → Run workflow**.
+Each release tag points at the upstream commit it was built from. Existing releases are never overwritten. A specific tag can be built from **Actions → Publish Linux release → Run workflow**.
 
 ## What differs from the Windows build
 
