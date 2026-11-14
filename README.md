@@ -38,7 +38,7 @@ Existing releases are never overwritten. A specific tag can be built from **Acti
 - **Runtime.** SimpleGraphic is compiled for Linux from the upstream sources. `linux/patch-simplegraphic.py` and `linux/sg-compat.h` hold the handful of portability fixes; nothing is forked.
 - **Graphics.** Windows uses ANGLE to translate OpenGL ES to Direct3D. Linux has OpenGL ES natively, so the runtime binds to the system libraries instead.
 - **Updater.** The in-app updater downloads Windows binaries, so it is switched off (`linux/patch-lua.py`). The `pob2` launcher updates the whole application instead.
-- **SimpleGraphic older than `linux/runtime-min-ref`** does not compile on Linux. Upstream releases that ship an older one are built with that minimum instead; the Lua API is backward compatible.
+- **SimpleGraphic older than `linux/runtime-min-ref`** does not compile on Linux. Upstream releases that ship an older one are built with that minimum instead. Between the two, the runtime only dropped `SetBlendMode` and the mask argument of `DrawImage`, neither of which the application uses.
 
 ## Building locally
 

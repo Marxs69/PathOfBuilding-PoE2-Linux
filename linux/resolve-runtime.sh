@@ -7,8 +7,8 @@
 # Upstream's SimpleGraphic.dll embeds the commit it was built from, so every
 # release can get the matching native runtime. Commits older than the one in
 # runtime-min-ref predate SimpleGraphic's Linux support and do not compile
-# here; for those the minimum is used instead (the Lua API is backward
-# compatible).
+# here; for those the minimum is used instead (see the README for what
+# changed in the runtime's Lua API in between).
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
