@@ -4,6 +4,9 @@ Native Linux (x86_64) builds of [Path of Building Community for Path of Exile 2]
 
 This is a fork of the upstream repository. The application logic stays upstream and is shipped unmodified; the `linux` branch holds only what the fork owns: the Linux launcher, the build of the native runtime, packaging, and the releases. The upstream branches are left as they were forked.
 
+> [!WARNING]
+> **This fork was made with AI assistance and comes with no commitment.** The Linux tooling here (launcher, build scripts, workflow, installer) was written largely by an AI coding assistant and is maintained on a best-effort basis by one person, with no guarantee of support, fixes, or continued releases. It is not affiliated with or endorsed by the Path of Building Community team. Use it at your own risk, and please report problems with the application itself upstream only if you can reproduce them on the official Windows build.
+
 ## Install
 
 ```sh
