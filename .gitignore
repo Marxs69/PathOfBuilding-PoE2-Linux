@@ -1,1 +1,4 @@
 build/
+
+# handoff local (estado da sessão)
+HANDOFF.md
