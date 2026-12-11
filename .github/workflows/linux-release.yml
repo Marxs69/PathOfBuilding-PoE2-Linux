@@ -2,9 +2,9 @@ name: Publish Linux release
 
 on:
   schedule:
-    # Once a day. After publishing, the workflow starts itself again, so
-    # several upstream releases in one day are still caught up in order.
-    - cron: "17 6 * * *"
+    # Every 2 hours. After publishing, the workflow starts itself again, so
+    # several upstream releases in a row are still caught up in order.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
     inputs:
       upstream_tag:

@@ -23,7 +23,7 @@ Installs into `~/.local/share/pob2` and adds a `pob2` command and a menu entry.
 
 ## How releases work
 
-Once a day GitHub Actions looks for an upstream release not yet published here. For each one it checks out that tag, builds the native runtime ([SimpleGraphic](https://github.com/PathOfBuildingCommunity/PathOfBuilding-SimpleGraphic)) from upstream sources, assembles and start-tests the application, and publishes a release with the same tag, title and notes. Existing releases are never overwritten.
+Every 2 hours GitHub Actions looks for an upstream release not yet published here. For each one it checks out that tag, builds the native runtime ([SimpleGraphic](https://github.com/PathOfBuildingCommunity/PathOfBuilding-SimpleGraphic)) from upstream sources, assembles and start-tests the application, and publishes a release with the same tag, title and notes. Existing releases are never overwritten.
 
 ## Differences from the Windows build
 
@@ -35,7 +35,7 @@ Once a day GitHub Actions looks for an upstream release not yet published here. 
 
 - Tested on one machine only: CachyOS, Hyprland through XWayland, upstream v0.23.1. Other distributions, GPUs, native Wayland and HiDPI are untested.
 - SimpleGraphic is only built for Windows upstream, so the Linux build relies on small fixes applied at build time (`linux/patch-simplegraphic.py`, `linux/sg-compat.h`). An upstream change can break it; then no new release appears and the installed version keeps working.
-- Releases can trail upstream by a day or more.
+- Releases can trail upstream by a few hours.
 - The bundled OpenSSL and curl are only refreshed when the runtime is rebuilt.
 
 ## Building locally
